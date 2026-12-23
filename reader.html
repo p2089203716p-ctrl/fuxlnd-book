@@ -244,8 +244,8 @@ const closedBookWidth=(w,h,r)=>Math.min(w*.744,h*.755*r,h*2.16);
 const drawBook=(()=>{
  const make=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
  const pi=Math.PI, bound=(x,a,b)=>Math.max(a,Math.min(x,b));
- const cache=new WeakMap();
- let H=20/47,cfg={},stamp='',ends=[],paperMap=new Map();
+ const cache=new WeakMap(),paperKeys=new WeakMap(),paperMap=new Map();
+ let H=20/47,cfg={},stamp='',ends=[],paperPixels=0;
  const shade=(hex,amt=0)=>'rgb('+[1,3,5].map(i=>bound(parseInt(hex.slice(i,i+2),16)+amt,0,255)).join(',')+')';
  const bright=hex=>[1,3,5].reduce((v,i,n)=>v+parseInt(hex.slice(i,i+2),16)*[.299,.587,.114][n],0)>145;
  const tile=make(280,280),tx=tile.getContext('2d');
@@ -270,31 +270,38 @@ const drawBook=(()=>{
   g.letterSpacing='4px';g.font='500 20px Menlo,monospace';g.fillStyle=ink;g.fillText(last?'END':'VOL. 01',1208,1016);
   return c
  }
- function paper(im,i,low){
+ function paper(im,i,preview){
   if(!im)return ends[i<0?0:1];
   const a=im.naturalWidth||im.width,b=im.naturalHeight||im.height;
   if(!a||!b)return ends[i<0?0:1];
-  const match=Math.abs((a/b)*H-1)<.00001, tint=im.indexArt&&cfg.accent!=='#ffe329';
-  if(match&&!tint&&!im.transparent&&(!low||Math.max(a,b)<1650))return im;
-  if(!paperMap.has(im)){
-   if(paperMap.size>=5)paperMap.delete(paperMap.keys().next().value);
-   paperMap.set(im,{});
-  }
-  const obj=paperMap.get(im),key=low?'small':'large';if(obj[key])return obj[key];
-  const side=low?1462:Math.min(4500,Math.max(2000,a,b),Math.sqrt(12000000*Math.max(H,1/H)));
-  const W=Math.round(side*Math.min(1,1/H)),Q=Math.round(W*H),can=make(W,Q),g=can.getContext('2d',{alpha:false});
+  // Preview canvases may be rounded by one pixel. Fit and tint in the
+  // original artwork's coordinate space, sharing the texture during a turn.
+  const sourceW=im.sourceWidth||a,sourceH=im.sourceHeight||b;
+  const match=Math.abs(sourceW/sourceH*H-1)<.00001,tint=im.indexArt&&cfg.accent!=='#ffe329';
+  const large=Math.max(a,b)>2048,small=large&&preview;
+  if(match&&!tint&&!im.transparent&&!small&&!(large&&im.naturalWidth))return im;
+  // Never retain an evicted full-size source via the texture cache.
+  let keys=paperKeys.get(im);
+  if(!keys)paperKeys.set(im,keys=[{},{}]);
+  const key=keys[small?0:1],hit=paperMap.get(key);
+  if(hit){paperMap.delete(key);paperMap.set(key,hit);return hit}
+  const side=small?1920:Math.min(8192,Math.max(a,b),Math.sqrt(12000000*Math.max(H,1/H)));
+  const W=Math.max(1,Math.round(side*Math.min(1,1/H))),Q=Math.max(1,Math.round(side*Math.min(1,H)));
+  const can=make(W,Q),g=can.getContext('2d',{alpha:false});
   g.imageSmoothingQuality='high';g.fillStyle=cfg.paper;g.fillRect(0,0,W,Q);
-  const f=(cfg.fitMode==='cover'?Math.max:Math.min)(W/a,Q/b),dx=(W-a*f)/2,dy=(Q-b*f)/2;
-  g.drawImage(im,dx,dy,a*f,b*f);
+  const f=(cfg.fitMode==='cover'?Math.max:Math.min)(W/sourceW,Q/sourceH);
+  const dw=match?W:sourceW*f,dh=match?Q:sourceH*f,dx=(W-dw)/2,dy=(Q-dh)/2;
+  g.drawImage(im,dx,dy,dw,dh);
   // Only the typeset yellow marks on the supplied contents page can be recoloured.
   if(tint){
    const rgb=[1,3,5].map(n=>parseInt(cfg.accent.slice(n,n+2),16));
    // Bound recolouring to artwork coordinates of the chapter strip, folios
    // and footer. This keeps the underlying illustration untouched.
-   const regions=[[269,199,1203,95],[269,951,154,67],[269,1225,154,67],[269,1499,154,67],[0,1846,a,74]];
+   const fx=dw/sourceW,fy=dh/sourceH;
+   const regions=[[269,199,1203,95],[269,951,154,67],[269,1225,154,67],[269,1499,154,67],[0,1846,sourceW,74]];
    for(const [left,top,rw,rh] of regions){
-    const x0=Math.max(0,Math.floor(dx+left*f)),y0=Math.max(0,Math.floor(dy+top*f));
-    const width=Math.min(W,Math.ceil(dx+(left+rw)*f))-x0,height=Math.min(Q,Math.ceil(dy+(top+rh)*f))-y0;
+    const x0=Math.max(0,Math.floor(dx+left*fx)),y0=Math.max(0,Math.floor(dy+top*fy));
+    const width=Math.min(W,Math.ceil(dx+(left+rw)*fx))-x0,height=Math.min(Q,Math.ceil(dy+(top+rh)*fy))-y0;
     if(width<1||height<1)continue;
     const data=g.getImageData(x0,y0,width,height),d=data.data;
     for(let j=0;j<d.length;j+=4){
@@ -304,7 +311,13 @@ const drawBook=(()=>{
     g.putImageData(data,x0,y0);
    }
   }
-  obj[key]=can;return can
+  paperPixels+=W*Q;
+  paperMap.set(key,can);
+  while(paperMap.size>1&&(paperMap.size>6||paperPixels>26000000)){
+   const oldest=paperMap.keys().next().value,old=paperMap.get(oldest);
+   paperPixels-=old.width*old.height;paperMap.delete(oldest)
+  }
+  return can
  }
  function desk(ctx,w,h){
   const r=ctx.createRadialGradient(w*.32,h*.17,0,w*.34,h*.20,Math.hypot(w*.73,h*.95));
@@ -338,13 +351,19 @@ const drawBook=(()=>{
   ctx.lineTo(B.x+k2*(ox1+ox2),B.y+k2*(oy1+oy2));ctx.lineTo(C.x+k3*(ox2+ox3),C.y+k3*(oy2+oy3));
   ctx.closePath();ctx.clip();ctx.transform(a,b,c,d,A.x-a*sx-c*sy,A.y-b*sx-d*sy);
   ctx.drawImage(im,x0,y0,sw,sh,x0,y0,sw,sh);
-  if(dark>.003){ctx.fillStyle='rgba(8,9,12,'+dark+')';ctx.fillRect(x0,y0,sw,sh)}
-  if(dark<-.003){ctx.fillStyle='rgba(255,249,232,'+(-dark)+')';ctx.fillRect(x0,y0,sw,sh)}
+  if(Math.abs(dark)>.003){
+   ctx.globalAlpha=Math.abs(dark);ctx.fillStyle=dark>0?'#08090c':'#fff9e8';ctx.fillRect(x0,y0,sw,sh)
+  }
   ctx.restore();
  }
  const pageRise=u=>.0165*(1-Math.exp(-u*35))+.011*Math.sin(u*pi)-.011*u;
  function surface(S,X,Y,side,p,grab,motion){
-  const n=motion?36:52,m=motion?5:4,pts=[],bend=Math.sin(p*pi),tilt=bound((grab-.5)*2,-1,1);
+  const pts=[],bend=Math.sin(p*pi),tilt=bound((grab-.5)*2,-1,1);
+  // Fix the tessellation for the whole gesture. More projected pixels
+  // or a stronger twist need more subdivisions to keep lines smooth.
+  const n=motion?bound(Math.ceil(Math.sqrt(.42*S)),16,36):52;
+  const m=motion?bound(Math.ceil(Math.sqrt(.006*S*(H+Math.abs(tilt)))),3,5):4;
+  const rise=Math.pow(1-bend,1.8);
   for(let j=0;j<=m;j++){
    const row=[],v=j/m,dy=(v-.5)*H;
    let x=0,z=0;
@@ -352,7 +371,7 @@ const drawBook=(()=>{
     const u=i/n,lambda=(i-.5)/n;
     const a=pi*p+bend*(1.86*(lambda-.51)+.35*(2*v-1)*tilt*(.45+.55*lambda)-.13*Math.sin(pi*lambda));
     if(i){x+=Math.cos(a)/n;z+=Math.sin(a)/n}
-    const bulge=pageRise(u)*Math.pow(1-bend,1.8);
+    const bulge=pageRise(u)*rise;
     const pt=project(side*x,dy-.018*tilt*bend*u*u,z+bulge,S,X,Y);
     pt.s=u;pt.v=v;pt.a=a;row.push(pt)
    }pts.push(row)
@@ -360,8 +379,9 @@ const drawBook=(()=>{
   const outline=pts[0].concat(pts.slice(1).map(r=>r[n]),pts[m].slice(0,-1).reverse(),pts.slice(1,m).reverse().map(r=>r[0]));
   return {n,m,pts,outline}
  }
- function print(ctx,geom,side,front,back,bend){
+ function print(ctx,geom,side,front,back,bend,cull=false){
   const {n,m,pts}=geom;
+  const right=ctx.canvas.width+8,bottom=ctx.canvas.height+8;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality=bend?'low':'medium';
   function tri(a,b,c){
    const l=(b.x-a.x)*(c.y-a.y)-(c.x-a.x)*(b.y-a.y)>0;
@@ -376,11 +396,14 @@ const drawBook=(()=>{
   }
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){
    const a=pts[j][i],b=pts[j][i+1],c=pts[j+1][i+1],d=pts[j+1][i];
+   // Panning at full resolution can put most of a page outside the
+   // viewport. Allow for the overlap added along the triangle edges.
+   if(cull&&(Math.min(a.x,b.x,c.x,d.x)>right||Math.max(a.x,b.x,c.x,d.x)<-8||
+             Math.min(a.y,b.y,c.y,d.y)>bottom||Math.max(a.y,b.y,c.y,d.y)<-8))continue;
    tri(a,b,c);tri(a,c,d)
   }
  }
- function base(ctx,im,k,dir,S,X,Y,r,fixed=0){
-  const L=k-1+(dir===-1?-2:0),R=k+(dir===1?2:0);
+ function base(ctx,left,right,S,X,Y,r,fixed=0,slots=null){
   const vertices=(s,wide,tall,z,move)=>[[-.001,-1],[wide,-1],[wide,1],[-.001,1]].map(([q,j])=>project(s*q,j*(H*.5+tall)+move,z,S,X,Y));
   const board=path(fixed?vertices(fixed,1.014,.012,-.014,.015):[-1,1].flatMap((s,i)=>{const p=vertices(s,1.014,.012,-.014,.015);return i?[p[1],p[2]]:[p[2],p[1]]}));
   for(const [blur,dx,dy,alpha] of [[.09,.014,.049,.30],[.024,.006,.015,.41],[.005,0,.004,.62]]){
@@ -415,8 +438,8 @@ const drawBook=(()=>{
    }
   }
   if(cfg.bookmark&&!fixed)ribbon(ctx,S,X,Y,1);
-  for(const [side,i] of [[-1,L],[1,R]]){
-   if(!fixed||side===fixed)flatPage(ctx,paper(im[i],i,false),side,S,X,Y)
+  for(const side of [-1,1]){
+   if(!fixed||side===fixed)flatPage(ctx,side<0?left:right,side,S,X,Y,slots)
   }
  }
  function ribbon(ctx,S,X,Y,offset){
@@ -426,10 +449,28 @@ const drawBook=(()=>{
   ctx.shadowColor='#0005';ctx.shadowOffsetX=S*.003;ctx.shadowOffsetY=S*.004;ctx.shadowBlur=S*.006;
   const silk=ctx.createLinearGradient(0,0,0,.071*S);silk.addColorStop(0,shade(cfg.ribbon,-85));silk.addColorStop(.15,cfg.ribbon);silk.addColorStop(.62,shade(cfg.ribbon,20));silk.addColorStop(1,shade(cfg.ribbon,-25));ctx.fillStyle=silk;ctx.fill(ribbon);ctx.restore();
  }
- function flatPage(ctx,tex,side,S,X,Y){
-   const geom=surface(S,X,Y,side,0,.5,false),p=path(geom.outline);
+ // At rest and while turning, keep one projected print per side. A turn
+ // exposes a new right or left page, leaving the other print unchanged.
+ function flatPage(ctx,tex,side,S,X,Y,slots){
+   if(!slots)return paintFlat(ctx,tex,side,S,X,Y,surface(S,X,Y,side,0,.5,false),true);
+   let page=slots[side];
+   if(!page){
+    const geom=surface(S,X,Y,side,0,.5,false),xs=geom.outline.map(p=>p.x),ys=geom.outline.map(p=>p.y);
+    const x=Math.floor(Math.min(...xs))-2,y=Math.floor(Math.min(...ys))-2;
+    const w=Math.ceil(Math.max(...xs))+2-x,h=Math.ceil(Math.max(...ys))+2-y;
+    page=slots[side]={geom,x,y,canvas:make(w,h)}
+   }
+   if(page.tex!==tex){
+    const g=page.canvas.getContext('2d');
+    g.clearRect(0,0,page.canvas.width,page.canvas.height);g.save();g.translate(-page.x,-page.y);
+    paintFlat(g,tex,side,S,X,Y,page.geom);g.restore();page.tex=tex
+   }
+   ctx.drawImage(page.canvas,page.x,page.y)
+ }
+ function paintFlat(ctx,tex,side,S,X,Y,geom,cull=false){
+   const p=path(geom.outline);
    ctx.save();ctx.clip(p);
-   print(ctx,geom,side,tex,tex,0);
+   print(ctx,geom,side,tex,tex,0,cull);
    const shade=ctx.createLinearGradient(X,0,X+S*side,0);
    const isLeft=side===-1;
    for(let [stop,val] of [[0,.71],[.003,.52],[.008,.32],[.018,.15],[.038,.047],[.076,0],[.18,.009],[.5,isLeft?.012:.022],[.92,0],[1,.058]]){
@@ -443,13 +484,14 @@ const drawBook=(()=>{
  }
  // A case sits on top of a stationary block of pages. The block projects to
  // the same quadrilateral throughout a turn, apart from framing and scale.
- function block(ctx,state,images,k,side,S,X,Y,wide){
-  const key=images[side===1?k:k-1],src=key?.currentSrc,old=state.block;
-  if(!old||old.side!==side||old.wide!==wide||old.stamp!==stamp||old.key!==key||old.src!==src||old.n!==images.length){
+ function block(ctx,state,images,k,side,S,X,Y,wide,preview){
+  const index=side===1?k:k-1,key=images[index],old=state.block;
+  if(!old||old.side!==side||old.wide!==wide||old.stamp!==stamp||old.key!==key||old.preview!==preview||old.n!==images.length){
    const b=Math.min(wide,2600/Math.max(1,H)),w=Math.ceil(1.44*b),h=Math.ceil((1.033*H+.42)*b);
    const plate=make(w,h),x=side>0?.18*b:w-.18*b,y=(.5*H+.17)*b;
-   base(plate.getContext('2d'),images,k,0,b,x,y,k/Math.max(1,images.length),side);
-   state.block={plate,side,wide,stamp,key,src,n:images.length,b,x,y}
+   const tex=paper(key,index,preview);
+   base(plate.getContext('2d'),tex,tex,b,x,y,k/Math.max(1,images.length),side);
+   state.block={plate,side,wide,stamp,key,preview,n:images.length,b,x,y}
   }
   const {plate,b,x,y}=state.block,f=S/b;
   ctx.drawImage(plate,X-x*f,Y-y*f,plate.width*f,plate.height*f)
@@ -473,7 +515,7 @@ const drawBook=(()=>{
   ctx.save();
   ctx.drawImage(state.bg,0,0);
   if(cfg.bookmark)ribbon(ctx,S,X,Y,side>0?1:-c);
-  block(ctx,state,images,k,side,S,X,Y,wide);
+  block(ctx,state,images,k,side,S,X,Y,wide,zoom===1);
   if(c>0){
    // The spine wraps around the exposed ends of the page block.
    const depth=project(0,H*.5+.014,-.014,S,X,Y).y;
@@ -515,7 +557,7 @@ const drawBook=(()=>{
   ctx.fillStyle=shade(cfg.cover,8);ctx.fill(edge);
   if(Math.abs(c)>.002){
    const page=side>0?-1:k;
-   const tex=face?(shell.art||ends[side>0?0:1]):paper(images[page],page,o<.92);
+   const tex=face?(shell.art||ends[side>0?0:1]):paper(images[page],page,zoom===1);
    const n=o===0||o>.92?20:14,m=Math.max(6,Math.ceil(H*7)),pts=[];
    for(let j=0;j<=m;j++){
     const v=j/m,row=[];
@@ -559,14 +601,31 @@ const drawBook=(()=>{
   ctx.strokeStyle=face?'#fffcf435':'#fffcf410';ctx.lineWidth=Math.max(.75,.0012*S);ctx.stroke(edge);
   ctx.restore()
  }
+ // Only the blurred shadow needs a smaller backing store. Its bounds are
+ // the original clip rectangle, so the desk and both prints stay sharp.
+ function pageShadow(ctx,state,mesh,S,X,Y,lift){
+  const bw=2.01*S,bh=1.08*H*S,x=X-bw/2,y=Y-bh/2;
+  const scale=Math.min(.5,680/Math.max(bw,bh)),w=Math.ceil(bw*scale),h=Math.ceil(bh*scale);
+  let layer=state.shadow;
+  if(!layer||layer.width!==w||layer.height!==h)layer=state.shadow=make(w,h);
+  const g=layer.getContext('2d'),sx=w/bw,sy=h/bh,off=w*2;
+  g.clearRect(0,0,w,h);g.save();
+  g.setTransform(sx,0,0,sy,-x*sx-off,-y*sy);
+  g.shadowOffsetX=off;g.shadowOffsetY=.009*S*sy;
+  g.shadowColor='rgba(3,4,8,.37)';g.shadowBlur=S*(.009+.082*lift)*sx;
+  g.fillStyle='#000';g.fill(path(mesh.outline.map(p=>({x:p.x+.19*p.z*S,y:p.y+.38*p.z*S}))));
+  g.restore();
+  const sh=g.createLinearGradient(w/2-.37*S*sx,0,w/2+.37*S*sx,0);
+  sh.addColorStop(0,'#0000');sh.addColorStop(.49,'rgba(13,11,7,'+(.26*lift)+')');sh.addColorStop(1,'#0000');
+  g.fillStyle=sh;g.fillRect(0,0,w,h);
+  ctx.drawImage(layer,x,y,bw,bh)
+ }
  return function(canvas,images,k,dir=0,t=0,grabY=.87,zoom=1,panX=0,panY=0,options,shell=null){
   const key=JSON.stringify(options);
   if(key!==stamp){
    const prev=cfg;stamp=key;cfg=options;H=1/cfg.ratio;
-   if(['ratio','accent','paper','fitMode'].some(s=>prev[s]!==cfg[s]))paperMap.clear();
+   if(['ratio','accent','paper','fitMode'].some(s=>prev[s]!==cfg[s])){paperMap.clear();paperPixels=0}
    if(['ratio','cover','accent','bookTitle','showMark'].some(s=>prev[s]!==cfg[s]))ends=[liner(false),liner(true)];
-   const state=cache.get(canvas);
-   if(prev.desk!==cfg.desk)cache.delete(canvas);else if(state)state.id=null;
   }
   const cw=canvas.clientWidth,ch=canvas.clientHeight;
   if(!cw||!ch)return;
@@ -578,32 +637,36 @@ const drawBook=(()=>{
   if(!dir||t<=.0001)dir=0;
   if(t>=.9999&&dir){k+=dir*2;dir=0;t=0}
   const state=cache.get(canvas)||{};
-  const id=[W,Q,S,X,Y,k,dir,images.length].join(':');
-  if(state.W!==W||state.Q!==Q){state.bg=make(W,Q);desk(state.bg.getContext('2d'),W,Q);state.W=W;state.Q=Q;state.layer=make(W,Q);state.id=null}
+  if(state.W!==W||state.Q!==Q){
+   state.bg=make(W,Q);state.W=W;state.Q=Q;state.layer=make(W,Q);state.desk=null
+  }
+  if(state.desk!==cfg.desk){desk(state.bg.getContext('2d'),W,Q);state.desk=cfg.desk}
   if(shell&&shell.open<1){
+   state.frame=state.slots=state.left=state.right=null;
    cache.set(canvas,state);
    casework(ctx,state,images,k,shell,closedBookWidth(cw,ch,cfg.ratio)*scale,S/zoom,X,Y,zoom);
    return
   }
   state.block=null;
-  const local=images.slice(Math.max(0,k-3),k+3),version=local.map(im=>im?.currentSrc+' '+im?.naturalWidth).join('|');
-  if(state.id!==id||state.version!==version){
+  const frame=[W,Q,S,X,Y,zoom].join(':');
+  if(state.frame!==frame||state.stamp!==stamp){
+   state.frame=frame;state.stamp=stamp;state.slots=zoom===1?{}:null;state.left=null
+  }
+  // Only the two exposed faces belong to the stationary layer. In-flight
+  // faces and unrelated prefetched pages can change independently.
+  const L=dir<0?k-3:k-1,R=dir>0?k+2:k;
+  const left=images[L]||ends[L<0?0:1],right=images[R]||ends[R<0?0:1];
+  if(state.left!==left||state.right!==right||state.k!==k||state.n!==images.length){
    const g=state.layer.getContext('2d',{alpha:false});g.drawImage(state.bg,0,0);
-   base(g,images,k,dir,S,X,Y,k/Math.max(1,images.length));
-   state.id=id;state.version=version;cache.set(canvas,state)
+   base(g,paper(images[L],L,zoom===1),paper(images[R],R,zoom===1),S,X,Y,k/Math.max(1,images.length),0,state.slots);
+   state.left=left;state.right=right;state.k=k;state.n=images.length;cache.set(canvas,state)
   }
   ctx.drawImage(state.layer,0,0);
   if(dir===0)return;
   const A=dir>0?k:k-1,B=dir>0?k+1:k-2, lift=Math.sin(pi*t);
   const front=paper(images[A],A,true),back=paper(images[B],B,true);
   const mesh=surface(S,X,Y,dir,t,grabY,true);
-  const off=W+2*S;
-  const shadow=path(mesh.outline.map(p=>({x:p.x+.19*p.z*S-off,y:p.y+.38*p.z*S})));
-  ctx.save();ctx.beginPath();ctx.rect(X-1.005*S,Y-H*.54*S,S*2.01,H*1.08*S);ctx.clip();
-  ctx.shadowColor='rgba(3,4,8,.37)';ctx.shadowBlur=S*(.009+.082*lift);ctx.shadowOffsetX=off;ctx.shadowOffsetY=.009*S;
-  ctx.fillStyle='#000';ctx.fill(shadow);ctx.shadowColor='transparent';ctx.shadowOffsetX=0;
-  const sh=ctx.createLinearGradient(X-.37*S,0,X+.37*S,0);
-  sh.addColorStop(0,'#0000');sh.addColorStop(.49,'rgba(13,11,7,'+(.26*lift)+')');sh.addColorStop(1,'#0000');ctx.fillStyle=sh;ctx.fillRect(X-S,Y-H*S,2*S,2*H*S);ctx.restore();
+  pageShadow(ctx,state,mesh,S,X,Y,lift);
   print(ctx,mesh,dir,front,back,lift);
   ctx.lineWidth=Math.max(.6,S/1100);ctx.strokeStyle='rgba(201,194,177,.64)';ctx.stroke(path(mesh.outline))
  }
@@ -621,8 +684,12 @@ const shell='<!doctype html>\n'+document.documentElement.outerHTML;
 const split=shell.indexOf(data.textContent);
 const prefix=shell.slice(0,split),suffix=shell.slice(split+data.textContent.length);
 data.textContent='';
-const undo=[],urls=new Map(),pad=n=>String(n).padStart(2,'0'),limit=(x,a,b)=>Math.max(a,Math.min(b,x));
-const cache=new Map();
+const undo=[],pad=n=>String(n).padStart(2,'0'),limit=(x,a,b)=>Math.max(a,Math.min(b,x));
+// Persist only the original page objects. All render resources live outside saved books and undo.
+const boardImages=new WeakMap(),thumbs=new WeakMap(),previews=new Map(),details=new Map();
+const failures=new WeakSet(),thumbQueue=new Set();
+let wanted=new Map(),thumbObserver=null,pumpBusy=false,viewportKey='',marked=[],dragMode=null;
+const PREVIEW_EDGE=1640,THUMB_EDGE=240;
 let images=[],index=0,k=0,edit=false,focus=false,reading=false,z=1,x=0,y=0;
 let motion=null,frame=0,ready=false;
 let lastNote,tap,gesture,dragIndex,triggerTimer,dropExit;
@@ -669,7 +736,7 @@ async function initBoards(){
  for(const side of ['front','back']){
   const p=storedBoards[side];if(!p)continue;
   try{
-   const page=await load({src:p.src,name:(typeof p.name==='string'?p.name:boardTitle(side))+'.img'});
+   const page=await load({src:p.src,name:(typeof p.name==='string'?p.name:boardTitle(side))+'.img'},'board');
    covers[side]=page;
   }catch{note(boardTitle(side)+'图片无法显示，已使用默认封皮',3900)}
   delete storedBoards[side]
@@ -690,11 +757,11 @@ async function setBoard(side,file){
  if(!file||!ready||reading)return;
  reading=true;finish();
  try{
-  const p=await load(file);
+  const p=await load(file,'board');
   finish();record();covers={...covers,[side]:p};jumpBoard(side,false);
   note('已替换'+boardTitle(side)+'，内页不变 · 可撤销');
  }catch{cleanup();note('图片无法打开，已保留原来的'+boardTitle(side))}
- finally{reading=false}
+ finally{reading=false;pump()}
 }
 function clearBoard(side){
  finish();if(reading||!covers[side])return;
@@ -791,7 +858,7 @@ function defaultBoard(g,side,w,h){
  bookCloth(g)
 }
 function boardArt(side){
- const photo=covers[side],im=cache.get(photo),fit=settings[side+'Fit'];
+ const photo=covers[side],im=boardImages.get(photo),fit=settings[side+'Fit'];
  const key=JSON.stringify([ratio,settings.cover,settings.accent,settings.bookTitle,settings.showMark,pages.length,fit]);
  const old=boardCache[side];
  if(old?.photo===photo&&old?.key===key)return old.art;
@@ -799,8 +866,8 @@ function boardArt(side){
  const w=art.width=Math.round(long*Math.min(1,ratio)),h=art.height=Math.round(long*Math.min(1,1/ratio));
  const g=art.getContext('2d',{alpha:false});g.fillStyle=settings.cover;g.fillRect(0,0,w,h);
  if(im){
-  const f=(fit==='cover'?Math.max:Math.min)(w/im.naturalWidth,h/im.naturalHeight);
-  const W=im.naturalWidth*f,H=im.naturalHeight*f;
+  const f=(fit==='cover'?Math.max:Math.min)(w/im.width,h/im.height);
+  const W=im.width*f,H=im.height*f;
   g.imageSmoothingQuality='high';g.drawImage(im,(w-W)/2,(h-H)/2,W,H)
  }else defaultBoard(g,side,w,h);
  boardCache[side]={photo,key,art};
@@ -903,7 +970,8 @@ async function folderImport(list){
   for(let i=0;i<files.length;i++){
    note('导入画册  '+(i+1)+' / '+files.length,60000);
    try{
-    const p=await load(files[i]),role=boardFileRole(p.name);
+    const file=files[i],role=boardFileRole(pageName(file));
+    const p=await load(file,role&&!newCovers[role]?'board':fresh.length<5?'preview':'thumb');
     if(role&&!newCovers[role])newCovers[role]=p;else fresh.push(p);
    }catch{}
   }
@@ -913,7 +981,7 @@ async function folderImport(list){
   sync();resetZoom();panel(false);editor(false);show(true);
   const boards=Object.keys(covers).length,skipped=files.length-fresh.length-boards;
   note('已导入 '+fresh.length+' 页'+(boards?'，另含 '+boards+' 张封皮图':'')+(skipped?'，跳过 '+skipped+' 张无法读取的图片':'')+' · 可撤销',3200);
- }finally{reading=false;$('folder').disabled=false}
+ }finally{reading=false;$('folder').disabled=false;pump()}
 }
 window.fuxImportFolder=folderImport;
 window.fuxFolderStatus=msg=>note(String(msg),3000);
@@ -962,17 +1030,127 @@ async function handleDrop(handles,entries){
  return folderDrop(entries)
 }
 
-function getURL(p){
- if(!urls.has(p)){
-  const mark=p.src.indexOf(','),raw=atob(p.src.slice(mark+1)),bytes=new Uint8Array(raw.length);
-  for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
-  urls.set(p,URL.createObjectURL(new Blob([bytes],{type:p.src.slice(5,p.src.indexOf(';'))})));
+function imageBlob(p){
+ const raw=p.src.slice(p.src.indexOf(',')+1);
+ let bytes;
+ if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(raw);
+ else{
+  const binary=atob(raw);bytes=new Uint8Array(binary.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=binary.charCodeAt(i)
  }
- return urls.get(p)
+ return new Blob([bytes],{type:p.src.slice(5,p.src.indexOf(';'))})
+}
+function getURL(p){
+ return URL.createObjectURL(imageBlob(p))
+}
+function raster(source,edge){
+ const w=source.naturalWidth||source.width,h=source.naturalHeight||source.height;
+ const scale=Math.min(1,edge/Math.max(w,h),8192/Math.max(w,h),Math.sqrt(16000000/(w*h))),c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+ const g=c.getContext('2d');g.imageSmoothingQuality='medium';g.drawImage(source,0,0,c.width,c.height);
+ return c
+}
+function annotate(im,p){
+ im.sourceWidth=p.w;im.sourceHeight=p.h;im.indexArt=!!p.indexArt;im.transparent=!p.src.startsWith('data:image/jpeg');
+ return im
+}
+// A single, short-lived decoder. Never leave an original URL attached to the thumbnail rail.
+async function decodePage(p,mode,file){
+ const edge=mode==='thumb'?THUMB_EDGE:mode==='preview'?PREVIEW_EDGE:mode==='board'?3400:Infinity;
+ let src,url;
+ try{
+  if(typeof createImageBitmap==='function'){
+   const scale=Math.min(1,edge/Math.max(p.w,p.h));
+   const opts=scale<1?{resizeWidth:Math.max(1,Math.round(p.w*scale)),resizeHeight:Math.max(1,Math.round(p.h*scale)),resizeQuality:'medium'}:{};
+   try{src=await createImageBitmap(file||imageBlob(p),opts)}catch{}
+  }
+  if(!src){
+   const im=new Image();im.decoding='async';url=file?URL.createObjectURL(file):getURL(p);
+   await new Promise((yes,no)=>{im.onload=yes;im.onerror=()=>no(new Error('图片无法打开'));im.src=url});
+   if(im.decode)await im.decode();src=im
+  }
+  const w=src.naturalWidth||src.width,h=src.naturalHeight||src.height;
+  if(!w||!h)throw new Error('画页尺寸无效');
+  if(!p.w||!p.h){p.w=w;p.h=h}
+  if(mode!=='board'&&!thumbs.has(p)){
+   const mini=raster(src,THUMB_EDGE);
+   thumbs.set(p,mini.toDataURL(p.src.startsWith('data:image/jpeg')?'image/jpeg':'image/png',.85));
+   mini.width=mini.height=1
+  }
+  if(mode==='thumb')return;
+  const im=raster(src,edge);
+  return annotate(im,p)
+ }finally{
+  if(src?.close)src.close();
+  if(url){if(src)src.removeAttribute('src');URL.revokeObjectURL(url)}
+ }
 }
 function cleanup(){
- const keep=new Set([...pages,...Object.values(covers),...undo.flatMap(s=>[...s.pages,...Object.values(s.covers)])]);
- for(const [p,url] of urls)if(!keep.has(p)){URL.revokeObjectURL(url);urls.delete(p);cache.delete(p)}
+ // Discard all page-sized surfaces outside the current reading window, even if undo retains the page.
+ for(const [p,c] of previews)if(!wanted.has(p)){previews.delete(p);c.width=1}
+ for(const [p,c] of details)if(z===1||closed||!visible(wanted.get(p))){details.delete(p);c.width=1}
+}
+function attachThumb(i,p){
+ const pic=gallery.children[i]?.firstChild;
+ if(!pic||pages[i]!==p||!thumbs.has(p)||pic.hasAttribute('src'))return;
+ annotate(pic,p);
+ pic.onload=()=>{
+  if(pages[i]===p&&wanted.has(p)&&!images[i]){images[i]=pic;invalidate()}
+ };
+ pic.src=thumbs.get(p)
+}
+function syncWindow(){
+ const key=k+'|'+(z>1&&!closed);
+ if(key===viewportKey)return;
+ viewportKey=key;
+ for(const i of wanted.values())images[i]=null;
+ wanted=new Map();
+ // Visible spread, both possible turns, then one more spread in either direction.
+ for(const offset of [0,-1,1,2,-2,-3,3,4,-4,-5]){
+  const i=k+offset,p=pages[i];if(!p)continue;
+  wanted.set(p,i)
+ }
+ cleanup();
+ for(const [p,i] of wanted){
+  const tiny=gallery.children[i]?.firstChild;
+  images[i]=details.get(p)||previews.get(p)||(tiny?.naturalWidth?tiny:null)
+ }
+ pump()
+}
+function nextJob(){
+ for(const [p,i] of wanted){
+  if(failures.has(p))continue;
+  if(!previews.has(p))return [p,i,'preview'];
+  if(z>1&&visible(i)&&!details.has(p))return [p,i,'detail']
+ }
+ if(!motion&&!reading)for(const i of thumbQueue){
+  thumbQueue.delete(i);
+  const p=pages[i];if(p&&!failures.has(p)&&!thumbs.has(p))return [p,i,'thumb']
+ }
+}
+async function pump(){
+ if(pumpBusy)return;
+ pumpBusy=true;
+ try{
+  for(let job;(job=nextJob());){
+   const [p,i,mode]=job;
+   try{
+    const im=await decodePage(p,mode);
+    if(pages[i]!==p)continue;
+    attachThumb(i,p);
+    if(!im||wanted.get(p)!==i)continue;
+    if(mode==='detail'){
+     if(z===1||closed||!visible(i))continue;
+     details.set(p,im)
+    }else previews.set(p,im);
+    images[i]=im;
+    if(visible(i)&&!motion)invalidate()
+   }catch{
+    failures.add(p);
+    if(pages[i]===p){note('无法预览「'+p.name+'」，原始数据已保留');invalidate()}
+   }
+  }
+ }finally{pumpBusy=false}
 }
 const spreadFor=i=>2*Math.floor((i+1)/2);
 const maxK=()=>2*Math.floor(pages.length/2);
@@ -986,7 +1164,10 @@ const atPoint=(clientX,clientY)=>{
 };
 function paint(){
  if(!ready||canvas.clientWidth<2||canvas.clientHeight<2)return;
+ syncWindow();
  const m=motion;
+ // On a cold jump keep the last complete frame until both new faces are available.
+ if(!m&&!closed&&[k-1,k].some(i=>pages[i]&&!images[i]&&!failures.has(pages[i])))return;
  const side=m?.board||closed;
  const coverState=side?{side,open:m?.board?(closed?m.t:1-m.t):0,art:boardArt(side)}:null;
  drawBook(canvas,images,k,!side&&m?m.dir:0,!side&&m?m.t:0,m?m.grab:.87,z,x,y,{...settings,ratio},coverState);
@@ -1048,7 +1229,10 @@ function info(){
   document.querySelector('#bar i').style.width=closed==='front'?'0%':'100%';
  }
  updateBoardPanel();
- Array.from(gallery.children).forEach((el,i)=>{el.setAttribute('aria-current',String(!closed&&(edit?i===index:visible(i))));el.draggable=edit});
+ if(dragMode!==edit){for(const el of gallery.children)el.draggable=edit;dragMode=edit}
+ for(const i of marked)gallery.children[i]?.removeAttribute('aria-current');
+ marked=closed?[]:edit?[index]:pair;
+ for(const i of marked)gallery.children[i]?.setAttribute('aria-current','true');
  const el=gallery.children[index];
  if(el&&!focus&&!closed){
   const a=el.getBoundingClientRect(),b=gallery.getBoundingClientRect();
@@ -1056,7 +1240,7 @@ function info(){
  }
 }
 function show(rebuild=false){
- if(rebuild){groups();bookSizing();images=pages.map(p=>cache.get(p));thumbnails();cleanup()}
+ if(rebuild){groups();bookSizing();images=new Array(pages.length);viewportKey='';thumbnails()}
  k=spreadFor(index);info();paint();
 }
 function finish(){
@@ -1068,7 +1252,7 @@ function finish(){
   else k+=2*m.dir;
   index=m.to;
  }
- canvas.classList.remove('drag');info();paint();
+ canvas.classList.remove('drag');info();paint();pump();
 }
 function start(dir,grab=.87,to){
  if(!canTurn(dir)||!ready)return false;
@@ -1108,9 +1292,18 @@ function step(dir,grab=.87){
  finish();if(start(dir,grab))settle(true)
 }
 function thumbnails(){
+ thumbObserver?.disconnect();thumbQueue.clear();marked=[];dragMode=edit;
+ if('IntersectionObserver' in window)thumbObserver=new IntersectionObserver(entries=>{
+  for(const e of entries){
+   if(e.target.parentNode!==gallery)continue;
+   const i=e.target._index;
+   if(e.isIntersecting)thumbQueue.add(i);else thumbQueue.delete(i)
+  }
+  pump()
+ },{root:gallery,rootMargin:'0px 250px'});
  gallery.replaceChildren();pages.forEach((p,i)=>{
   const el=document.createElement('button'),pic=new Image();
-  pic.alt='';pic.draggable=false;pic.loading='lazy';pic.src=getURL(p);
+  pic.alt='';pic.draggable=false;pic.decoding='async';el._index=i;
   el.className='thumb';el.title=pad(i+1)+' / '+p.name;el.setAttribute('aria-label',el.title);
   el.draggable=edit;el.append(pic);el.onclick=()=>goto(i);
   el.ondragstart=e=>{if(!edit){e.preventDefault();return}dragIndex=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))};
@@ -1119,6 +1312,9 @@ function thumbnails(){
   el.ondrop=e=>{if(dragIndex==null)return;e.stopPropagation();e.preventDefault();el.classList.remove('draghere');move(dragIndex,i);dragIndex=null};
   el.ondragend=()=>{dragIndex=null;gallery.querySelectorAll('.draghere').forEach(el=>el.classList.remove('draghere'))};
   gallery.append(el);
+  if(thumbs.has(p))attachThumb(i,p);
+  else if(thumbObserver)thumbObserver.observe(el);
+  else thumbQueue.add(i);
  })
 }
 function record(){
@@ -1139,27 +1335,29 @@ function editor(v){
 function pick(multiple){
  finish();if(closed&&!multiple)return pickBoard(closed);const input=$('files');input.value='';input.multiple=multiple;input.click()
 }
-async function load(file){
+const pageName=file=>file.name.split('/').pop().replace(/\.[^.]+$/,'');
+async function load(file,mode='preview'){
  if(!file.src&&!/^image\/(png|jpeg|webp|avif)$/i.test(file.type))throw new Error('请选择 JPG、PNG、WebP 或 AVIF 图片');
  const src=file.src||await new Promise((yes,no)=>{const f=new FileReader();f.onload=()=>yes(f.result);f.onerror=()=>no(new Error('图片读取失败'));f.readAsDataURL(file)});
  if(!/^data:image\/(png|jpeg|avif|webp);base64,/i.test(src))throw new Error('不支持该图片格式');
- const img=new Image(),page={src,name:file.name.split('/').pop().replace(/\.[^.]+$/,'')};
- await new Promise((yes,no)=>{img.onload=yes;img.onerror=()=>no(new Error('浏览器无法打开该图片'));img.src=getURL(page)});
- img.transparent=!src.startsWith('data:image/jpeg');page.w=img.naturalWidth;page.h=img.naturalHeight;
- if(img.decode)await img.decode();cache.set(page,img);return page;
+ const page={src,name:pageName(file)};
+ const im=await decodePage(page,mode,file instanceof Blob?file:null);
+ if(mode==='board')boardImages.set(page,im);
+ if(mode==='preview')previews.set(page,im);
+ return page
 }
 async function ingest(list,insert){
  if(!list.length||reading)return;
  clearTimeout(tap);finish();reading=true;
  const anchor=pages[index],edge=closed,fresh=[];
  try{
-  for(const file of list){note('正在读取图片  '+(fresh.length+1)+' / '+list.length,30000);fresh.push(await load(file))}
+  for(const file of list){note('正在读取图片  '+(fresh.length+1)+' / '+list.length,30000);fresh.push(await load(file,fresh.length<5?'preview':'thumb'))}
   finish();const at=pages.indexOf(anchor);if(at<0)throw new Error('目标页已经变化，请重试');
   record();closed=null;index=insert?(edge==='front'?0:edge==='back'?pages.length:at+1):at;pages.splice(index,insert?0:1,...fresh);
   resetZoom();editor(true);show(true);
   note((insert?'已插入 '+fresh.length+' 页':'已替换当前页')+'，点击「保存副本」保留修改',3200);
  }catch(e){cleanup();note(e.message||'图片无法读取，请更换格式',3500)}
- finally{reading=false}
+ finally{reading=false;pump()}
 }
 function save(){
  if(reading){note('请等待图片读取完成');return}
@@ -1281,17 +1479,11 @@ if('ResizeObserver' in window)new ResizeObserver(fit).observe(main);
 async function init(){
  try{
   for(const name of ['edit','prev','next','zoom','jacket','jumpFront','jumpBack'])$(name).disabled=true;
-  let next=0;
-  await Promise.all(Array.from({length:Math.min(pages.length,4)},async()=>{
-   while(next<pages.length){
-   const p=pages[next++];
-   const img=new Image();img.decoding='async';img.alt=p.name;img.indexArt=!!p.indexArt;img.transparent=!p.src.startsWith('data:image/jpeg');
-   const complete=new Promise((yes,no)=>{img.onload=yes;img.onerror=()=>no(new Error('画页无法打开'));img.src=getURL(p)});
-   await complete;
-   if(img.decode)await img.decode();
-   p.w=img.naturalWidth;p.h=img.naturalHeight;cache.set(p,img)
-   }
-  }));
+  // Open saved books without expanding every embedded JPEG before the first frame.
+  for(let i=0;i<pages.length;i++){
+   const p=pages[i];
+   if(i<3||!(p.w>0&&p.h>0))previews.set(p,await decodePage(p,'preview'))
+  }
   await initBoards();
   $('edit').disabled=$('zoom').disabled=$('jacket').disabled=$('jumpFront').disabled=$('jumpBack').disabled=false;
   ready=true;show(true);$('loading').hidden=true;fit()
