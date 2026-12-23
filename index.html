@@ -42,7 +42,7 @@ h1 span{background:linear-gradient(transparent 72%,var(--yellow) 72% 93%,transpa
 .stage{display:flex;flex-direction:column;min-width:0;position:relative;background:#151618;box-shadow:0 2px 2px #24252910,0 10px 25px #28272b12}
 .stage::before,.stage::after{content:"";position:absolute;width:13px;top:0;bottom:0;background:linear-gradient(var(--ink) 1px,transparent 1px calc(100% - 1px),var(--ink) 0);pointer-events:none}
 .stage::before{left:-18px}.stage::after{right:-18px}
-iframe{display:block;border:0;background:#151618;width:100%;height:clamp(360px,min(calc(35vw + 110px),65svh),740px)}
+iframe{display:block;border:0;background:#151618;width:100%;height:clamp(360px,min(calc(24vw + 146px),62svh),740px)}
 .guide{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-top:16px;font-size:14px}
 .hint{color:var(--dim);gap:10px}
 .hint svg{stroke-width:1.5}
@@ -135,7 +135,7 @@ nav .link svg{display:none}
  <nav aria-label="主导航">
   <a class="link" href="#how">使用方法</a>
   <a class="link" href="#download">下载</a>
-  <a class="link" href="./reader.html" target="_blank" rel="noopener">网页版<svg aria-hidden="true"><use href="#new"/></svg></a>
+  <a class="link" href="./reader.html?v=1.2" target="_blank" rel="noopener">网页版<svg aria-hidden="true"><use href="#new"/></svg></a>
  </nav>
 </header>
 <main>
@@ -145,7 +145,7 @@ nav .link svg{display:none}
   <a class="btn" href="#download">下载桌面版<svg aria-hidden="true"><use href="#down"/></svg></a>
  </section>
  <section id="sample" aria-label="在线试翻">
-  <div class="stage"><iframe id="reader" src="./reader.html" title="FUXLND Book 互动样册" allow="fullscreen" allowfullscreen></iframe></div>
+  <div class="stage"><iframe id="reader" src="./reader.html?v=1.2" title="FUXLND Book 互动样册" allow="fullscreen" allowfullscreen></iframe></div>
   <div class="guide">
    <div class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V5.5a1.5 1.5 0 0 1 3 0V12 3.5a1.5 1.5 0 0 1 3 0V12 5a1.5 1.5 0 0 1 3 0V12 7a1.5 1.5 0 0 1 3 0v8c0 4-3 6-6 6-3.5 0-5.1-1.3-7-4L3 13c-1.2-1.9.5-3.2 2-2l2 2"/></svg><div>拖动书角翻页<span>，双击放大</span></div></div>
    <div class="summary">
@@ -174,12 +174,12 @@ nav .link svg{display:none}
      <div><h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3.7 10.3 2.4v8.8H1Zm10.6-1.5L23 .6v10.6H11.6ZM1 12.5h9.3v8.9L1 20Zm10.6 0H23v10.9l-11.4-1.8Z"/></svg>Windows</h3>
      <p>Windows 10 / 11 · x64 · 需 <a href="https://developer.microsoft.com/microsoft-edge/webview2/#download-section" target="_blank" rel="noopener noreferrer" class="help">微软 WebView2 运行时</a></p>
      <p>未签名。已交叉编译，尚未在 Windows 实机测试。</p></div>
-     <a class="btn" href="./FUXLND-Book-Windows-x64.zip" download aria-label="下载 Windows x64 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
+     <a class="btn" href="./FUXLND-Book-Windows-x64.zip?v=1.2" download aria-label="下载 Windows x64 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
     </article>
     <article class="platform">
      <div><h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6.5c.1 1.2-.3 2.5-1 3.4-.9 1-2.1 1.8-3.4 1.7-.1-1.3.4-2.6 1.2-3.5.7-.9 2.1-1.5 3.2-1.6ZM20.9 8c-.6-.9-1.9-2-4-2.1-1.9-.1-3.4 1.1-4.4 1.1S10 5.9 8.4 6C5 6.1 2.7 8.8 2.7 12.5c0 2.4.9 4.9 2 6.6 1.1 1.8 2.5 4 4.5 4 1.5 0 2.2-1 4.1-1 1.9 0 2.5 1 4.1 1 1.9 0 3.3-2.2 4.4-4.1.4-.8.7-1.5.9-2.2-3-1.3-4.1-5.8-.8-8.8Z"/></svg>macOS</h3>
      <p>macOS 13 及以上 · Apple 芯片与 Intel</p><p>已在本地签名，未经 Apple 公证。</p></div>
-     <a class="btn" href="./FUXLND-Book-macOS.zip" download aria-label="下载 macOS 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
+     <a class="btn" href="./FUXLND-Book-macOS.zip?v=1.2" download aria-label="下载 macOS 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
     </article>
    </div>
   </div>
