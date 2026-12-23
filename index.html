@@ -72,6 +72,10 @@ h2{font-size:clamp(21px,1.7vw,28px);font-weight:680;letter-spacing:-.035em}
 #download h2{font-size:clamp(30px,3vw,49px);line-height:1.18;font-weight:690}
 #download p{color:#b7b9bd;font-size:14px;line-height:1.75}
 #download h2+p{margin-top:14px;max-width:26em}
+#download .version{font:600 13px var(--mono);color:var(--yellow);letter-spacing:.045em;display:block;margin:0 0 10px}
+#download .changes{margin-top:12px;font-size:14px;display:inline-flex;gap:6px;align-items:center;color:var(--paper);border-bottom:1px solid #ffffff60;padding-bottom:3px}
+#download .changes:hover{color:var(--yellow)}
+@media(max-width:940px){#download .changes{margin:0 0 28px}#download h2#download-title+p{margin-bottom:10px}}
 .platform{display:grid;grid-template-columns:1fr auto;align-items:center;gap:24px;border-top:1px solid #ffffff37;padding:24px 0}
 .platform:first-child{padding-top:0;border:0}
 .platform:last-child{padding-bottom:0}
@@ -135,19 +139,19 @@ nav .link svg{display:none}
  <nav aria-label="主导航">
   <a class="link" href="#how">使用方法</a>
   <a class="link" href="#download">下载</a>
-  <a class="link" href="./reader.html?v=1.2" target="_blank" rel="noopener">网页版<svg aria-hidden="true"><use href="#new"/></svg></a>
+  <a class="link" href="./reader.html?v=1.3.0" target="_blank" rel="noopener">网页版<svg aria-hidden="true"><use href="#new"/></svg></a>
  </nav>
 </header>
 <main>
  <section class="intro">
   <div><h1>印之前，先<span>翻一遍</span>。</h1>
-   <p>导入图片文件夹，预览整本画册的页序和装帧。所有图片都在本机处理。</p></div>
+   <p>导入图片文件夹，从封面翻到封底，检查页序和装帧。图片都在本机处理。</p></div>
   <a class="btn" href="#download">下载桌面版<svg aria-hidden="true"><use href="#down"/></svg></a>
  </section>
  <section id="sample" aria-label="在线试翻">
-  <div class="stage"><iframe id="reader" src="./reader.html?v=1.2" title="FUXLND Book 互动样册" allow="fullscreen" allowfullscreen></iframe></div>
+  <div class="stage"><iframe id="reader" src="./reader.html?v=1.3.0" title="FUXLND Book 互动样册" allow="fullscreen" allowfullscreen></iframe></div>
   <div class="guide">
-   <div class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V5.5a1.5 1.5 0 0 1 3 0V12 3.5a1.5 1.5 0 0 1 3 0V12 5a1.5 1.5 0 0 1 3 0V12 7a1.5 1.5 0 0 1 3 0v8c0 4-3 6-6 6-3.5 0-5.1-1.3-7-4L3 13c-1.2-1.9.5-3.2 2-2l2 2"/></svg><div>拖动书角翻页<span>，双击放大</span></div></div>
+   <div class="hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12V5.5a1.5 1.5 0 0 1 3 0V12 3.5a1.5 1.5 0 0 1 3 0V12 5a1.5 1.5 0 0 1 3 0V12 7a1.5 1.5 0 0 1 3 0v8c0 4-3 6-6 6-3.5 0-5.1-1.3-7-4L3 13c-1.2-1.9.5-3.2 2-2l2 2"/></svg><div>点击封皮或拖动翻页<span>，双击放大</span></div></div>
    <div class="summary">
     <span class="key"><kbd>F</kbd> 专注预览</span>
     <button class="link" id="expand" aria-controls="sample" hidden>展开试用<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5m11 5h5v-5"/></svg></button>
@@ -157,29 +161,34 @@ nav .link svg{display:none}
  </section>
  <ol id="how" aria-label="使用方法">
   <li><div class="step"><b>01</b><svg aria-hidden="true" viewBox="0 0 28 28"><path d="M3 21V6h8l3 3h10v5M3 22l4-9h19l-4 9Z"/></svg></div>
-   <h2>导入整套图片</h2><p>按文件名中的数字自动排序。每张图占一整页，横图和竖图都能完整显示。</p></li>
+   <h2>导入整套图片</h2><p>内页按文件名中的数字排序。把两张图命名为「封面」和「封底」，导入时会自动放到书壳上。</p></li>
   <li><div class="step"><b>02</b><svg aria-hidden="true" viewBox="0 0 28 28"><path d="M3 8h4m7 0h11M3 20h11m7 0h4"/><circle cx="10.5" cy="8" r="3.5"/><circle cx="17.5" cy="20" r="3.5"/></svg></div>
-   <h2>试装帧，调页序</h2><p>选好开本，再为书壳和书签配色。打开「编辑页面」，拖动底部缩略图，重新安排左右页。</p></li>
+   <h2>换封皮，调页序</h2><p>点「封皮」分别替换封面和封底，选择完整显示或铺满裁边。点「编辑页面」，拖动缩略图调整内页顺序。</p></li>
   <li><div class="step"><b>03</b><svg aria-hidden="true" viewBox="0 0 28 28"><path d="M17 4H5v20h18V13M13 15 24 4m-7 0h7v7"/></svg></div>
-   <h2>分享一本画册</h2><p>点「保存副本」，把原图和装帧设置存成一个 HTML 文件。朋友用浏览器就能离线翻阅。</p></li>
+   <h2>分享一本画册</h2><p>点「保存副本」，把封皮、内页原图和装帧设置存入同一个 HTML 文件。朋友用浏览器就能离线翻阅。</p></li>
  </ol>
 </main>
 </div>
 <section id="download" aria-labelledby="download-title">
  <div class="frame">
   <div class="block">
-   <div><h2 id="download-title">下载桌面版</h2><p>在独立窗口里排图、翻页，支持离线编辑。</p></div>
+   <div>
+    <span class="version">V1.3.0</span>
+    <h2 id="download-title">下载桌面版</h2>
+    <p>新增可独立换图的封面和封底。用新版打开旧画册，就能补上封皮，再另存副本。</p>
+    <a class="changes" href="https://github.com/p2089203716p-ctrl/fuxlnd-book/releases/tag/v1.3.0" target="_blank" rel="noopener">查看完整更新说明<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24"><use href="#new"/></svg></a>
+   </div>
    <div>
     <article class="platform">
      <div><h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3.7 10.3 2.4v8.8H1Zm10.6-1.5L23 .6v10.6H11.6ZM1 12.5h9.3v8.9L1 20Zm10.6 0H23v10.9l-11.4-1.8Z"/></svg>Windows</h3>
      <p>Windows 10 / 11 · x64 · 需 <a href="https://developer.microsoft.com/microsoft-edge/webview2/#download-section" target="_blank" rel="noopener noreferrer" class="help">微软 WebView2 运行时</a></p>
      <p>未签名。已交叉编译，尚未在 Windows 实机测试。</p></div>
-     <a class="btn" href="./FUXLND-Book-Windows-x64.zip?v=1.2" download aria-label="下载 Windows x64 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
+     <a class="btn" href="./FUXLND-Book-Windows-x64.zip?v=1.3.0" download aria-label="下载 Windows x64 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
     </article>
     <article class="platform">
      <div><h3><svg class="os" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6.5c.1 1.2-.3 2.5-1 3.4-.9 1-2.1 1.8-3.4 1.7-.1-1.3.4-2.6 1.2-3.5.7-.9 2.1-1.5 3.2-1.6ZM20.9 8c-.6-.9-1.9-2-4-2.1-1.9-.1-3.4 1.1-4.4 1.1S10 5.9 8.4 6C5 6.1 2.7 8.8 2.7 12.5c0 2.4.9 4.9 2 6.6 1.1 1.8 2.5 4 4.5 4 1.5 0 2.2-1 4.1-1 1.9 0 2.5 1 4.1 1 1.9 0 3.3-2.2 4.4-4.1.4-.8.7-1.5.9-2.2-3-1.3-4.1-5.8-.8-8.8Z"/></svg>macOS</h3>
      <p>macOS 13 及以上 · Apple 芯片与 Intel</p><p>已在本地签名，未经 Apple 公证。</p></div>
-     <a class="btn" href="./FUXLND-Book-macOS.zip?v=1.2" download aria-label="下载 macOS 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
+     <a class="btn" href="./FUXLND-Book-macOS.zip?v=1.3.0" download aria-label="下载 macOS 版 ZIP">下载 ZIP<svg aria-hidden="true"><use href="#down"/></svg></a>
     </article>
    </div>
   </div>
