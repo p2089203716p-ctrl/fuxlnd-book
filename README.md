@@ -2,13 +2,22 @@
 
 在印刷前，用可以拖动书角的画册预览开本、页序和装帧。
 
-**[在线试翻与下载](https://p2089203716p-ctrl.github.io/fuxlnd-book/)** · [打开网页版](https://p2089203716p-ctrl.github.io/fuxlnd-book/reader.html?v=1.3.1)
+**[在线试翻与下载](https://p2089203716p-ctrl.github.io/fuxlnd-book/)** · [打开网页版](https://p2089203716p-ctrl.github.io/fuxlnd-book/reader.html?v=1.4.0)
 
 - 选择图片文件夹，按文件名自然排序，自动匹配常见比例。每张图片占一个完整单页。
 - 拖动翻页、双击放大，在装帧设置中调整书壳、书签、标签、纸张和桌面。
 - 替换画页、调整页序，保存成可继续编辑的独立 HTML 画册。
 
 演示画册 **FORM STUDIES** 采用 2.35∶1 横向单页。导入的图片在本机处理。导出的 HTML 包含画页原图，分享前请确认内容。
+
+## v1.4.0 更新 · 空白页与拖放分区
+
+- **留一页空白**　打开「编辑页面」，选中内页，点「空白页」即可在它后面插入一页。选中封面时插在全书最前面，选中封底时追加到最后。空白页跟随开本和纸色，可以移动、换图、移除或撤销。
+- **拖图默认添加**　把一张或多张图片拖到画册上，左右页会各自显示「添加」和「替换」。黄色高亮表示加页。拖到底部缩略图上，也会在该页后面添加。
+- **指定替换目标**　把图片放进橙色高亮的「替换」区，才会换掉目标页。一次拖入多张时，第一张替换该页，其余依次插在后面，原有后续页都会保留。更换封面或封底时请只拖一张图。
+- **旧画册升级**　用新版桌面应用打开旧 HTML 画册，再点「保存副本」。直接在浏览器里打开旧文件仍然会使用旧版预览器。拖入整个文件夹会新建画册。
+
+[查看更新说明并下载 v1.4.0](https://github.com/p2089203716p-ctrl/fuxlnd-book/releases/tag/v1.4.0)
 
 ## v1.3.1 更新 · 大画册连续翻页
 
@@ -31,7 +40,7 @@
 
 | 平台 | 下载 | 说明 |
 | --- | --- | --- |
-| Windows 10 / 11 x64 | [Windows ZIP](https://p2089203716p-ctrl.github.io/fuxlnd-book/FUXLND-Book-Windows-x64.zip?v=1.3.1) | 独立窗口，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)。未签名，已交叉编译，尚未在 Windows 实机测试。 |
-| macOS 13 及以上 | [Mac ZIP](https://p2089203716p-ctrl.github.io/fuxlnd-book/FUXLND-Book-macOS.zip?v=1.3.1) | 支持 Apple 芯片和 Intel。本地签名，未做 Apple 公证。 |
+| Windows 10 / 11 x64 | [Windows ZIP](https://p2089203716p-ctrl.github.io/fuxlnd-book/FUXLND-Book-Windows-x64.zip?v=1.4.0) | 独立窗口，需 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)。未签名，已交叉编译，尚未在 Windows 实机测试。 |
+| macOS 13 及以上 | [Mac ZIP](https://p2089203716p-ctrl.github.io/fuxlnd-book/FUXLND-Book-macOS.zip?v=1.4.0) | 支持 Apple 芯片和 Intel。本地签名，未做 Apple 公证。 |
 
 在桌面应用中使用 Ctrl+O 或 ⌘O 打开之前保存的 HTML 画册。
